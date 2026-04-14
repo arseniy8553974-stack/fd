@@ -1,0 +1,152 @@
+-- // Любовный скрипт для игры "Соперник" (Rivals) на Delta
+-- // Убедитесь, что ваш эксплойт (Delta) поддерживает все функции
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+-- // Жертва любви (ваш персонаж)
+local LocalPlayer = Players.LocalPlayer
+
+-- // Настройки любовного поведения
+local Settings = {
+    LoveRange = 50,          -- На каком расстоянии соперник начинает "любить"
+    HeartSpawnRate = 0.7,    -- Как часто появляются сердечки (в секундах)
+    LookSmoothing = 0.2      -- Плавность взгляда (0 - резко, 1 - очень плавно)
+}
+
+-- // Функция для поиска самого "привлекательного" игрока
+local function findLoveTarget()
+    local nearestPlayer = nil
+    local shortestDistance = Settings.LoveRange
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local distance = (LocalPlayer.Character.HumanoidRootPart.Position - player.Character.HumanoidRootPart.Position).Magnitude
+            if distance < shortestDistance then
+                shortestDistance = distance
+                nearestPlayer = player
+            end
+        end
+    end
+    return nearestPlayer
+end
+
+-- // Функция для создания летящего сердечка
+local function spawnHeart(targetPlayer)
+    if not targetPlayer or not targetPlayer.Character then return end
+    
+    local heart = Instance.new("Part")
+    heart.Name = "LoveHeart"
+    heart.Shape = Enum.PartType.Ball
+    heart.Material = Enum.Material.Neon
+    heart.BrickColor = BrickColor.new("Hot pink")
+    heart.Size = Vector3.new(1, 1, 1)
+    heart.CanCollide = false
+    heart.Anchored = true
+    heart.Position = LocalPlayer.Character.HumanoidRootPart.Position + Vector3.new(0, 2, 0)
+    heart.Parent = workspace
+
+    -- // Простая анимация полёта сердечка к цели
+    local attachment = Instance.new("Attachment", heart)
+    local trail = Instance.new("Trail", heart)
+    trail.Attachment0 = attachment
+    trail.Color = ColorSequence.new(Color3.fromRGB(255, 105, 180))
+    trail.Lifetime = 1
+
+    local bodyVelocity = Instance.new("BodyVelocity", heart)
+    bodyVelocity.Velocity = (targetPlayer.Character.HumanoidRootPart.Position - heart.Position).Unit * 25
+    bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+
+    game.Debris:AddItem(heart, 2)
+end
+
+-- // Функция для проявления любовного взгляда
+local function applyLoveLook(targetPlayer)
+    if not targetPlayer or not targetPlayer.Character then return end
+    
+    local function lookAtTarget()
+        local targetHead = targetPlayer.Character:FindFirstChild("Head")
+        local myHead = LocalPlayer.Character:FindFirstChild("Head")
+        
+        if targetHead and myHead then
+            local lookDirection = (targetHead.Position - myHead.Position).Unit
+            local newCFrame = CFrame.lookAt(myHead.Position, myHead.Position + lookDirection)
+            -- // Плавно поворачиваем персонажа
+            LocalPlayer.Character:SetPrimaryPartCFrame(LocalPlayer.Character.HumanoidRootPart.CFrame:Lerp(newCFrame, Settings.LookSmoothing))
+        end
+    end
+
+    -- // Постоянно следим за целью любви
+    RunService.RenderStepped:Connect(lookAtTarget)
+end
+
+-- // Главный цикл любви
+local function loveLoop()
+    local target = findLoveTarget()
+    if target then
+        applyLoveLook(target)
+        while true do
+            spawnHeart(target)
+            wait(Settings.HeartSpawnRate)
+        end
+    else
+        warn("Некого любить в зоне видимости :(")
+    end
+end
+
+-- // Запускаем любовь, когда персонаж загружен
+if LocalPlayer.Character then
+    loveLoop()
+else
+    LocalPlayer.CharacterAdded:Connect(loveLoop)
+end
+
+-- // Базовое GUI для управления (опционально)
+local ScreenGui = Instance.new("ScreenGui")
+local Frame = Instance.new("Frame")
+local Title = Instance.new("TextLabel")
+local ToggleButton = Instance.new("TextButton")
+
+ScreenGui.Parent = game.CoreGui
+Frame.Parent = ScreenGui
+Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+Frame.BorderSizePixel = 0
+Frame.Position = UDim2.new(0, 10, 0, 200)
+Frame.Size = UDim2.new(0, 180, 0, 80)
+Frame.Active = true
+Frame.Draggable = true
+
+Title.Parent = Frame
+Title.BackgroundColor3 = Color3.fromRGB(255, 105, 180)
+Title.BorderSizePixel = 0
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.Font = Enum.Font.GothamBold
+Title.Text = "💘 Love Rivals 💘"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 14
+
+ToggleButton.Parent = Frame
+ToggleButton.BackgroundColor3 = Color3.fromRGB(100, 200, 100)
+ToggleButton.BorderSizePixel = 0
+ToggleButton.Position = UDim2.new(0.1, 0, 0.5, 0)
+ToggleButton.Size = UDim2.new(0.8, 0, 0, 30)
+ToggleButton.Font = Enum.Font.Gotham
+ToggleButton.Text = "Любить"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.TextSize = 14
+
+local isLoving = true
+ToggleButton.MouseButton1Click:Connect(function()
+    isLoving = not isLoving
+    if isLoving then
+        ToggleButton.Text = "Любить"
+        ToggleButton.BackgroundColor3 = Color3.fromRGB(100, 200, 100)
+        loveLoop() -- // Возобновляем любовь
+    else
+        ToggleButton.Text = "Остановить"
+        ToggleButton.BackgroundColor3 = Color3.fromRGB(200, 100, 100)
+        -- // Здесь можно добавить логику для остановки любви, например, через переменную
+    end
+end)
